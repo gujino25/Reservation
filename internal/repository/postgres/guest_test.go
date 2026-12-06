@@ -41,7 +41,6 @@ func TestGuestRepo_PhoneUnique(t *testing.T) {
 		t.Fatalf("duplicate phone: want ErrAlreadyExists, got %v", err)
 	}
 
-	// пустой телефон хранится как NULL — дубликатов быть не должно
 	if _, err := repo.Create(ctx, domain.NewGuest("NoPhone1", "")); err != nil {
 		t.Fatalf("empty phone 1: %v", err)
 	}

@@ -85,7 +85,6 @@ func mustTable(t *testing.T, restaurantID int64, number, capacity int) domain.Ta
 	return tbl
 }
 
-// создаёт ресторан, стол на 4 места и гостя
 func seed(t *testing.T) (tableID, guestID int64) {
 	t.Helper()
 	ctx := context.Background()

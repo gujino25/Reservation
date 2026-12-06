@@ -13,10 +13,11 @@ import (
 )
 
 type fakeBookingService struct {
-	booking   domain.Reservation
-	err       error
-	created   domain.Reservation
-	cancelled domain.Reservation
+	booking    domain.Reservation
+	err        error
+	created    domain.Reservation
+	cancelled  domain.Reservation
+	listFilter domain.BookingFilter
 }
 
 func (f *fakeBookingService) Create(_ context.Context, tableID, guestID int64, startsAt time.Time, guests int) (domain.Reservation, error) {
@@ -192,4 +193,41 @@ func TestBookingHandler_Cancel(t *testing.T) {
 			t.Fatalf("status: got %d, want 400", rec.Code)
 		}
 	})
+}
+
+func (f *fakeBookingService) List(_ context.Context, flt domain.BookingFilter) ([]domain.Reservation, error) {
+	f.listFilter = flt
+	if f.err != nil {
+		return nil, f.err
+	}
+	return []domain.Reservation{f.booking}, nil
+}
+
+func TestBookingHandler_List(t *testing.T) {
+	t.Run("filters are parsed", func(t *testing.T) {
+		svc := &fakeBookingService{}
+		h := httptransport.NewBookingHandler(svc)
+		req := httptest.NewRequest(http.MethodGet,
+			"/api/v1/bookings?guest_id=5&restaurant_id=2&status=active&from=2030-01-01T00:00:00Z&limit=10&offset=20", nil)
+		rec := httptest.NewRecorder()
+		h.List(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status %d: %s", rec.Code, rec.Body)
+		}
+		f := svc.listFilter
+		if f.GuestID != 5 || f.RestaurantID != 2 || f.Status != domain.ReservationStatusActive ||
+			f.Limit != 10 || f.Offset != 20 || f.From.Year() != 2030 {
+			t.Fatalf("filter: %+v", f)
+		}
+	})
+	for _, q := range []string{"guest_id=abc", "status=zzz", "from=yesterday", "limit=-1"} {
+		t.Run("bad "+q, func(t *testing.T) {
+			h := httptransport.NewBookingHandler(&fakeBookingService{})
+			rec := httptest.NewRecorder()
+			h.List(rec, httptest.NewRequest(http.MethodGet, "/api/v1/bookings?"+q, nil))
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status %d", rec.Code)
+			}
+		})
+	}
 }

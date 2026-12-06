@@ -54,11 +54,11 @@ func mapError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
-		case "23505": // unique_violation
+		case "23505":
 			return fmt.Errorf("%w: constraint %s", domain.ErrAlreadyExists, pgErr.ConstraintName)
-		case "23P01": // exclusion_violation
+		case "23P01":
 			return domain.ErrTableBusy
-		case "23503": // foreign_key_violation
+		case "23503":
 			return domain.ErrNotFound
 		}
 	}

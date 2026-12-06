@@ -1,6 +1,7 @@
 package httptransport
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"time"
@@ -14,6 +15,8 @@ type Deps struct {
 	Table      *TableHandler
 	Guest      *GuestHandler
 	Booking    *BookingHandler
+
+	Ready func(ctx context.Context) error
 }
 
 func NewRouter(d Deps) http.Handler {
@@ -22,15 +25,31 @@ func NewRouter(d Deps) http.Handler {
 	r.Use(accessLog)
 	r.Use(middleware.Recoverer)
 
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	r.Get("/readyz", func(w http.ResponseWriter, req *http.Request) {
+		if d.Ready != nil {
+			if err := d.Ready(req.Context()); err != nil {
+				writeJSON(w, http.StatusServiceUnavailable, errorResponse{Error: "not ready", Code: "not_ready"})
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+	})
+
 	r.Post("/api/v1/restaurants", d.Restaurant.Create)
 	r.Get("/api/v1/restaurants/{id}", d.Restaurant.GetByID)
 	r.Post("/api/v1/restaurants/{id}/tables", d.Table.Create)
 	r.Get("/api/v1/restaurants/{id}/tables", d.Table.ListByRestaurant)
 
+	r.Get("/api/v1/restaurants/{id}/availability", d.Table.Availability)
+
 	r.Post("/api/v1/guests", d.Guest.Create)
 	r.Get("/api/v1/guests/by-phone", d.Guest.GetByPhone)
 	r.Get("/api/v1/guests/{id}", d.Guest.GetByID)
 
+	r.Get("/api/v1/bookings", d.Booking.List)
 	r.Post("/api/v1/bookings", d.Booking.Create)
 	r.Get("/api/v1/bookings/{id}", d.Booking.GetByID)
 	r.Post("/api/v1/bookings/{id}/cancel", d.Booking.Cancel)

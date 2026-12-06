@@ -12,5 +12,8 @@ var (
 	ErrNotFound                    = errors.New("not found")
 	ErrAlreadyExists               = errors.New("already exists")
 	ErrTableBusy                   = errors.New("table is already booked for this time")
+	ErrPhoneInvalid                = errors.New("phone number is invalid")
+	ErrNameInvalid                 = errors.New("name is required")
+	ErrAddressInvalid              = errors.New("address is required")
 	ErrCapacityExceeded            = errors.New("guests amount exceeds table capacity")
 )

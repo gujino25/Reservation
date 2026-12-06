@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"time"
 
 	"reservation/internal/domain"
 )
@@ -28,12 +29,13 @@ func (h *GuestHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errInvalidBody)
 		return
 	}
-	if req.Name == "" {
-		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "name is required"})
+	g, err := domain.BuildGuest(req.Name, req.Phone, time.Now())
+	if err != nil {
+		writeError(w, err)
 		return
 	}
 
-	guest, err := h.repo.Create(r.Context(), domain.NewGuest(req.Name, req.Phone))
+	guest, err := h.repo.Create(r.Context(), g)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -57,9 +59,13 @@ func (h *GuestHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *GuestHandler) GetByPhone(w http.ResponseWriter, r *http.Request) {
-	phone := r.URL.Query().Get("phone")
+	phone, err := domain.NormalizePhone(r.URL.Query().Get("phone"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 	if phone == "" {
-		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "phone query parameter is required"})
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "phone query parameter is required", Code: "bad_request"})
 		return
 	}
 

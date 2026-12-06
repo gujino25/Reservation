@@ -24,6 +24,14 @@ make run
 
 При запуске приложение применяет миграции автоматически. По умолчанию API слушает `:8080`.
 
+### Docker
+
+```sh
+docker compose up --build   # PostgreSQL + API на :8080
+```
+
+Служебные эндпоинты: `GET /healthz` (жив ли процесс), `GET /readyz` (доступна ли БД).
+
 ## Команды
 
 ```sh
@@ -49,6 +57,8 @@ make migrate-down      # откатить последнюю миграцию
 | `POST` | `/guests` | Создать гостя |
 | `GET` | `/guests/{id}` | Получить гостя |
 | `GET` | `/guests/by-phone?phone=...` | Найти гостя по телефону |
+| `GET` | `/restaurants/{id}/availability?starts_at=...&guests=N` | Свободные столы на слот (2 часа) |
+| `GET` | `/bookings?guest_id=&restaurant_id=&table_id=&status=&from=&to=&limit=&offset=` | Список броней с фильтрами |
 | `POST` | `/bookings` | Создать бронирование |
 | `GET` | `/bookings/{id}` | Получить бронирование |
 | `POST` | `/bookings/{id}/cancel` | Отменить бронирование |
@@ -62,3 +72,7 @@ curl -X POST http://localhost:8080/api/v1/bookings \
 ```
 
 Бронирование длится два часа. Время передаётся в формате RFC 3339.
+
+Телефон гостя приводится к виду `+<цифры>` (`8 (900) 000-00-01` → `+79000000001`). Завершившиеся брони раз в минуту автоматически получают статус `completed`.
+
+Ошибки возвращаются как `{"error": "...", "code": "table_busy"}`; по `code` клиент может различать случаи (`not_found`, `already_exists`, `table_busy`, `capacity_exceeded`, `invalid_phone` и т. д.).
