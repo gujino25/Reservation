@@ -206,3 +206,41 @@ func TestBookingService_Cancel(t *testing.T) {
 		})
 	}
 }
+
+func (f *fakeBookingRepo) List(_ context.Context, _ domain.BookingFilter) ([]domain.Reservation, error) {
+	out := make([]domain.Reservation, 0, len(f.byID))
+	for _, b := range f.byID {
+		out = append(out, b)
+	}
+	return out, nil
+}
+
+func (f *fakeBookingRepo) CompleteFinished(_ context.Context, now time.Time) (int64, error) {
+	var n int64
+	for id, b := range f.byID {
+		if b.Status == domain.ReservationStatusActive && !b.EndsAt.After(now) {
+			b.Status = domain.ReservationStatusCompleted
+			f.byID[id] = b
+			n++
+		}
+	}
+	return n, nil
+}
+
+func TestBookingService_CompleteFinished_UsesClock(t *testing.T) {
+	bookings := newFakeBookingRepo()
+	start := time.Date(2030, 1, 1, 18, 0, 0, 0, time.UTC)
+	bookings.byID[1] = domain.Reservation{ID: 1, StartsAt: start, EndsAt: start.Add(2 * time.Hour), Status: domain.ReservationStatusActive}
+	bookings.byID[2] = domain.Reservation{ID: 2, StartsAt: start.Add(3 * time.Hour), EndsAt: start.Add(5 * time.Hour), Status: domain.ReservationStatusActive}
+
+	now := start.Add(2*time.Hour + time.Minute)
+	svc := service.NewBookingService(fakeTableRepo{}, fakeGuestRepo{}, bookings).WithClock(func() time.Time { return now })
+
+	n, err := svc.CompleteFinished(context.Background())
+	if err != nil || n != 1 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	if bookings.byID[1].Status != domain.ReservationStatusCompleted || bookings.byID[2].Status != domain.ReservationStatusActive {
+		t.Fatalf("statuses: %+v", bookings.byID)
+	}
+}

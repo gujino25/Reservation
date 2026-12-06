@@ -111,7 +111,6 @@ func TestBookingRepo_CancelledDoesNotBlock(t *testing.T) {
 		t.Fatalf("cancelled booking must not block the slot: %v", err)
 	}
 
-	// и наоборот: активную бронь нельзя передвинуть на чужое время
 	b2, err := repo.Create(ctx, newBooking(tableID, guestID, base.Add(4*time.Hour)))
 	if err != nil {
 		t.Fatalf("create b2: %v", err)
@@ -141,7 +140,6 @@ func TestBookingRepo_TableNotFoundFK(t *testing.T) {
 		t.Fatalf("seed guest: %v", err)
 	}
 
-	// ссылка на стол, которого нет в базе
 	_, err = repo.Create(ctx, newBooking(999999, guest.ID, time.Now().Add(48*time.Hour)))
 	if !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("FK violation: want ErrNotFound, got %v", err)

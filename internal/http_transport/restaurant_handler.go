@@ -28,16 +28,13 @@ func (h *RestaurantHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errInvalidBody)
 		return
 	}
-	if req.Name == "" || req.Address == "" {
-		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "name and address are required"})
+	built, err := domain.BuildRestaurant(req.Name, req.Address, time.Now())
+	if err != nil {
+		writeError(w, err)
 		return
 	}
 
-	rest, err := h.repo.Create(r.Context(), domain.Restaurant{
-		Name:      req.Name,
-		Address:   req.Address,
-		CreatedAt: time.Now(),
-	})
+	rest, err := h.repo.Create(r.Context(), built)
 	if err != nil {
 		writeError(w, err)
 		return

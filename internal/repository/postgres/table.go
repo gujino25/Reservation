@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -45,6 +46,34 @@ func (r *TableRepo) ListByRestaurant(ctx context.Context, restaurantID int64) ([
 	rows, err := r.pool.Query(ctx,
 		`SELECT id, restaurant_id, number, capacity FROM tables WHERE restaurant_id = $1 ORDER BY number`,
 		restaurantID,
+	)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	defer rows.Close()
+
+	tables := make([]domain.Table, 0)
+	for rows.Next() {
+		var t domain.Table
+		if err := rows.Scan(&t.ID, &t.RestaurantID, &t.NumberOfTable, &t.Capacity); err != nil {
+			return nil, mapError(err)
+		}
+		tables = append(tables, t)
+	}
+	return tables, mapError(rows.Err())
+}
+
+func (r *TableRepo) ListAvailable(ctx context.Context, restaurantID int64, from, to time.Time, minCapacity int) ([]domain.Table, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT t.id, t.restaurant_id, t.number, t.capacity
+		 FROM tables t
+		 WHERE t.restaurant_id = $1 AND t.capacity >= $4
+		   AND NOT EXISTS (
+		       SELECT 1 FROM bookings b
+		       WHERE b.table_id = t.id AND b.status = 'active'
+		         AND tstzrange(b.starts_at, b.ends_at, '[)') && tstzrange($2, $3, '[)'))
+		 ORDER BY t.capacity, t.number`,
+		restaurantID, from, to, minCapacity,
 	)
 	if err != nil {
 		return nil, mapError(err)

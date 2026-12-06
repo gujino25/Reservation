@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"reservation/internal/domain"
 	"reservation/internal/http_transport"
@@ -17,6 +18,8 @@ type fakeTableRepo struct {
 	err        error
 	created    domain.Table
 	listRestID int64
+	availMin   int
+	availFrom  time.Time
 }
 
 func (f *fakeTableRepo) Create(_ context.Context, tbl domain.Table) (domain.Table, error) {
@@ -128,4 +131,35 @@ func TestTableHandler_ListByRestaurant(t *testing.T) {
 			t.Fatalf("status: got %d, want 400", rec.Code)
 		}
 	})
+}
+
+func (f *fakeTableRepo) ListAvailable(_ context.Context, restaurantID int64, from, _ time.Time, minCapacity int) ([]domain.Table, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	f.listRestID, f.availMin, f.availFrom = restaurantID, minCapacity, from
+	return f.tables, nil
+}
+
+func TestTableHandler_Availability(t *testing.T) {
+	repo := &fakeTableRepo{tables: []domain.Table{{ID: 1, RestaurantID: 3, NumberOfTable: 1, Capacity: 4}}}
+	h := httptransport.NewTableHandler(repo)
+
+	call := func(query string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/restaurants/3/availability?"+query, nil)
+		req.SetPathValue("id", "3")
+		rec := httptest.NewRecorder()
+		h.Availability(rec, req)
+		return rec
+	}
+
+	if rec := call("starts_at=2030-01-15T18:00:00Z&guests=3"); rec.Code != http.StatusOK ||
+		repo.availMin != 3 || repo.listRestID != 3 || !strings.Contains(rec.Body.String(), `"capacity":4`) {
+		t.Fatalf("ok case: %d %s min=%d", rec.Code, rec.Body, repo.availMin)
+	}
+	for _, q := range []string{"", "starts_at=bad", "starts_at=2030-01-15T18:00:00Z&guests=0", "starts_at=2030-01-15T18:00:00Z&guests=x"} {
+		if rec := call(q); rec.Code != http.StatusBadRequest {
+			t.Errorf("query %q: status %d", q, rec.Code)
+		}
+	}
 }

@@ -45,7 +45,12 @@ func run() error {
 	guestRepo := postgres.NewGuestRepo(pool)
 	bookingSvc := service.NewBookingService(tableRepo, guestRepo, postgres.NewBookingRepo(pool))
 
+	go bookingSvc.RunCompleter(ctx, time.Minute, func(err error) {
+		slog.Error("complete finished bookings", "error", err)
+	})
+
 	router := httptransport.NewRouter(httptransport.Deps{
+		Ready:      pool.Ping,
 		Restaurant: httptransport.NewRestaurantHandler(postgres.NewRestaurantRepo(pool)),
 		Table:      httptransport.NewTableHandler(tableRepo),
 		Guest:      httptransport.NewGuestHandler(guestRepo),

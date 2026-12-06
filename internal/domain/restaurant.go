@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strings"
 	"time"
 )
 
@@ -18,4 +19,15 @@ func NewRestaurant(name, address string) Restaurant {
 		Address:   address,
 		CreatedAt: time.Now(),
 	}
+}
+
+func BuildRestaurant(name, address string, now time.Time) (Restaurant, error) {
+	name, address = strings.TrimSpace(name), strings.TrimSpace(address)
+	if name == "" {
+		return Restaurant{}, ErrNameInvalid
+	}
+	if address == "" {
+		return Restaurant{}, ErrAddressInvalid
+	}
+	return Restaurant{Name: name, Address: address, CreatedAt: now}, nil
 }
